@@ -80,13 +80,9 @@ export function StockDialog({ open, product, mode, onClose }: StockDialogProps) 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {isOut ? (
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">
-                <PackageMinus className="h-4 w-4" aria-hidden="true" />
-              </span>
+              <PackageMinus className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
             ) : (
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                <PackagePlus className="h-4 w-4" aria-hidden="true" />
-              </span>
+              <PackagePlus className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
             )}
             {isOut ? 'Record Stock Out' : 'Record Stock In'}
           </DialogTitle>

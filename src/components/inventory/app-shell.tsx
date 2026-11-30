@@ -2,7 +2,8 @@
 
 import * as React from 'react'
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { WorkspaceLoader } from './workspace-loader'
 import { Brand } from './brand'
 import { ThemeToggle } from './theme-toggle'
 import { canManageInventory, type AccountIdentity, type AccountSummary } from '@/lib/auth-types'
@@ -154,34 +155,52 @@ function ResetDataButton({ full }: { full?: boolean }) {
   )
 }
 
-// ─── Boot splash (shown until client store hydrates) ────────────────────────
+// ─── Workspace readiness ────────────────────────────────────────────────────
+// The loader stays up until the saved inventory is restored (and, with the
+// database enabled, fetched). A short floor keeps it from flashing on fast loads.
 
-function BootSplash() {
-  const [progress, setProgress] = useState(0)
+const MIN_LOADER_MS = 450
+const EASE_OUT = [0.16, 1, 0.3, 1] as const
+const EASE_IN = [0.4, 0, 1, 1] as const
 
+function waitForLocalInventory() {
+  if (useInventoryStore.persist.hasHydrated()) return Promise.resolve()
+  return new Promise<void>((resolve) => {
+    const unsubscribe = useInventoryStore.persist.onFinishHydration(() => {
+      unsubscribe()
+      resolve()
+    })
+  })
+}
+
+function useWorkspaceReady() {
+  const [ready, setReady] = useState(false)
   React.useEffect(() => {
-    let frame: number
-    const start = performance.now()
-    const update = (now: number) => {
-      const next = Math.min(100, Math.round(((now - start) / 1000) * 100))
-      setProgress(next)
-      if (next < 100) frame = window.requestAnimationFrame(update)
+    let cancelled = false
+    const minDelay = new Promise((resolve) => window.setTimeout(resolve, MIN_LOADER_MS))
+    const inventory = waitForLocalInventory().then(async () => {
+      if (!databaseApiEnabled) {
+        toast.info('Using browser storage', {
+          description: 'MongoDB API sync is disabled. Configure the database environment variables to enable it.',
+        })
+        return
+      }
+      try {
+        await useInventoryStore.getState().hydrateFromApi()
+      } catch (error: unknown) {
+        toast.error('Could not connect to the inventory database', {
+          description: error instanceof Error ? error.message : 'Please try again shortly.',
+        })
+      }
+    })
+    void Promise.all([minDelay, inventory]).then(() => {
+      if (!cancelled) setReady(true)
+    })
+    return () => {
+      cancelled = true
     }
-    frame = window.requestAnimationFrame(update)
-    return () => window.cancelAnimationFrame(frame)
   }, [])
-
-  return (
-    <div role="status" aria-label="Loading workspace" className="fixed inset-0 z-50 flex min-h-svh items-center justify-center bg-background text-foreground">
-      <div className="flex w-48 flex-col items-center gap-6">
-        <p className="text-[32px] font-semibold leading-none tracking-[-0.05em]">naokoffi</p>
-        <div aria-hidden="true" className="h-px w-full overflow-hidden bg-foreground/15">
-          <div className="h-full w-full origin-left bg-foreground" style={{ transform: `scaleX(${progress / 100})` }} />
-        </div>
-        <span aria-hidden="true" className="-mt-3 text-center text-[10px] tabular-nums tracking-[0.08em] text-muted-foreground">{progress}%</span>
-      </div>
-    </div>
-  )
+  return ready
 }
 
 // ─── App shell ──────────────────────────────────────────────────────────────
@@ -199,26 +218,8 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
     product: Product
     mode: 'IN' | 'OUT'
   } | null>(null)
-  const [splashComplete, setSplashComplete] = useState(false)
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => setSplashComplete(true), 1100)
-    return () => window.clearTimeout(timer)
-  }, [])
-
-  React.useEffect(() => {
-    if (!databaseApiEnabled) {
-      toast.info('Using browser storage', {
-        description: 'MongoDB API sync is disabled. Configure the database environment variables to enable it.',
-      })
-      return
-    }
-    void useInventoryStore.getState().hydrateFromApi().catch((error: unknown) => {
-      toast.error('Could not connect to the inventory database', {
-        description: error instanceof Error ? error.message : 'Please try again shortly.',
-      })
-    })
-  }, [])
+  const ready = useWorkspaceReady()
+  const reduceMotion = useReducedMotion()
 
   const openQuickStock: QuickStockFn = React.useCallback((product, mode) => {
     setStockTarget({ product, mode })
@@ -230,14 +231,33 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
     setMobileNavOpen(false)
   }
 
-  if (!splashComplete) return <BootSplash />
+  const loaderExit = (
+    <AnimatePresence>
+      {!ready && (
+        <motion.div key="workspace-loader" exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE_IN }}>
+          <WorkspaceLoader />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+
+  // Same tree position in both branches, so the loader's exit fade can play.
+  if (!ready) return <>{loaderExit}</>
 
   const meta = VIEW_META[view]
+  // Entrance after sign-in: sidebar, then header, then content. Reduced motion keeps only the fade.
+  const enter = (delay: number, offset: { x?: number; y?: number }) => ({
+    initial: { opacity: 0, x: reduceMotion ? 0 : offset.x ?? 0, y: reduceMotion ? 0 : offset.y ?? 0 },
+    animate: { opacity: 1, x: 0, y: 0 },
+    transition: { duration: reduceMotion ? 0.1 : 0.32, delay: reduceMotion ? 0 : delay, ease: EASE_OUT },
+  })
 
   return (
+    <>
+      {loaderExit}
       <div className="min-h-screen bg-transparent">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+      <motion.aside {...enter(0.05, { x: -16 })} className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
         <div className="flex h-20 items-center border-b border-sidebar-border/80 px-5">
           <Brand />
         </div>
@@ -252,13 +272,13 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
             <p className="text-xs text-muted-foreground">Appearance</p>
             <ThemeToggle />
           </div>
-          {canManage && <ResetDataButton full />}
+          {canManage && !databaseApiEnabled && <ResetDataButton full />}
             <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start">Logout</Button></form>
         </div>
-      </aside>
+      </motion.aside>
 
       {/* Content column */}
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <motion.div {...enter(0.12, { y: 12 })} className="flex min-h-screen flex-col lg:pl-64">
         {/* Mobile top bar */}
         <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-border bg-background px-4 lg:hidden">
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -285,7 +305,7 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
                     <p className="text-xs text-muted-foreground">Appearance</p>
                     <ThemeToggle />
                   </div>
-                  {canManage && <ResetDataButton full />}
+                  {canManage && !databaseApiEnabled && <ResetDataButton full />}
             <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start">Logout</Button></form>
                 </div>
               </div>
@@ -301,7 +321,7 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
         <div className="border-b border-border bg-background px-4 py-8 md:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-7xl">
              <p className="eyebrow">
-               {view === 'accounts' ? 'naokoffi' : 'naokoffi☕'} <span className="mx-1 text-muted-foreground/50">/</span> {view === 'accounts' ? 'Administration' : 'Operations'}
+               naokoffi <span className="mx-1 text-muted-foreground/50">/</span> {view === 'accounts' ? 'Administration' : 'Operations'}
              </p>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight md:text-3xl">
               {meta.title}
@@ -313,13 +333,12 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
         {/* View content */}
         <main className="flex-1 px-4 py-8 md:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-7xl">
-            <AnimatePresence mode="wait">
+            <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={view}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
+                initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT } }}
+                exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_IN } }}
               >
                 {view === 'dashboard' && (
                   <DashboardView onNavigate={selectView} onQuickStock={canManage ? openQuickStock : undefined} />
@@ -334,7 +353,7 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
           </div>
         </main>
 
-      </div>
+      </motion.div>
 
       {/* Quick stock dialog, shared by dashboard + products views */}
       {canManage && stockTarget && <StockDialog
@@ -344,5 +363,6 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
         onClose={() => setStockTarget(null)}
       />}
     </div>
+    </>
   )
 }

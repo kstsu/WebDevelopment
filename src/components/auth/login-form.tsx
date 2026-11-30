@@ -1,7 +1,7 @@
 import { loginAction } from '@/app/auth-actions'
-import { Brand } from '@/components/inventory/brand'
+import { Logo } from '@/components/inventory/logo'
 import { ThemeToggle } from '@/components/inventory/theme-toggle'
-import { Button } from '@/components/ui/button'
+import { SubmitButton } from '@/components/auth/submit-button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -9,8 +9,10 @@ import { Label } from '@/components/ui/label'
 export function LoginForm({ failed, passwordChanged }: { failed: boolean; passwordChanged?: boolean }) {
   return (
     <Card className="w-full max-w-md gap-0 overflow-hidden py-0">
-      <CardHeader className="relative border-b border-sidebar-border bg-sidebar py-5 [.border-b]:pb-5">
-        <Brand />
+      <CardHeader className="relative border-b border-sidebar-border bg-sidebar py-6 [.border-b]:pb-6">
+        <div className="flex justify-center">
+          <Logo height={72} className="text-foreground" />
+        </div>
         <div className="absolute right-3 top-1/2 -translate-y-1/2">
           <ThemeToggle />
         </div>
@@ -28,7 +30,7 @@ export function LoginForm({ failed, passwordChanged }: { failed: boolean; passwo
             <Input id="password" name="password" type="password" autoComplete="current-password" maxLength={256} required />
           </div>
           {failed && <p role="alert" className="text-sm font-medium text-destructive">Incorrect email or password.</p>}
-          <Button type="submit" className="w-full">Sign in</Button>
+          <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
         </form>
         {process.env.NODE_ENV !== 'production' && !process.env.AUTH_DATABASE_NAME?.trim() && (
           <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
