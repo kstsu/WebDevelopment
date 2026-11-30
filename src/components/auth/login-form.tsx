@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-export function LoginForm({ failed, passwordChanged }: { failed: boolean; passwordChanged?: boolean }) {
+export function LoginForm({ failed, passwordChanged, email = '' }: { failed: boolean; passwordChanged?: boolean; email?: string }) {
   return (
     <Card className="w-full max-w-md gap-0 overflow-hidden py-0">
       <CardHeader className="relative border-b border-sidebar-border bg-sidebar py-6 [.border-b]:pb-6">
@@ -23,13 +23,13 @@ export function LoginForm({ failed, passwordChanged }: { failed: boolean; passwo
         <form action={loginAction} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
+            <Input id="email" name="email" type="email" autoComplete="email" maxLength={254} defaultValue={email} required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
             <Input id="password" name="password" type="password" autoComplete="current-password" maxLength={256} required />
           </div>
-          {failed && <p role="alert" className="text-sm font-medium text-destructive">Incorrect email or password.</p>}
+          {failed && <p role="alert" className="text-sm font-medium text-destructive">Incorrect email or password. Check the details and try again.</p>}
           <SubmitButton pendingLabel="Signing in…">Sign in</SubmitButton>
         </form>
         {process.env.NODE_ENV !== 'production' && !process.env.AUTH_DATABASE_NAME?.trim() && (

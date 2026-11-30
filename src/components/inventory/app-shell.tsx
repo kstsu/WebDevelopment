@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { WorkspaceLoader } from './workspace-loader'
 import { Brand } from './brand'
 import { ThemeToggle } from './theme-toggle'
-import { canManageInventory, type AccountIdentity, type AccountSummary } from '@/lib/auth-types'
+import { accountRoleLabels, canManageInventory, type AccountIdentity, type AccountSummary } from '@/lib/auth-types'
 import { AccountsView } from '@/components/inventory/accounts-view'
 
 import {
@@ -112,6 +112,17 @@ function NavList({
         )
       })}
     </nav>
+  )
+}
+
+function SignedInSummary({ user, canManage }: { user: AccountIdentity; canManage: boolean }) {
+  return (
+    <div className="mb-3 rounded-md border border-sidebar-border bg-background px-3 py-2">
+      <p className="truncate text-sm font-medium" title={user.email}>{user.email}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {accountRoleLabels[user.role]} · {canManage ? 'Can edit inventory' : 'View only'}
+      </p>
+    </div>
   )
 }
 
@@ -225,8 +236,36 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
     setStockTarget({ product, mode })
   }, [])
 
+  // Each tab gets a browser history entry (same URL), so Back returns to the
+  // previous tab instead of leaving the workspace.
+  React.useEffect(() => {
+    window.history.replaceState({ ...window.history.state, inventoryView: initialView }, '')
+    const onPopState = (event: PopStateEvent) => {
+      const previous = (event.state as { inventoryView?: ViewId } | null)?.inventoryView
+      if (previous && previous in VIEW_META) setView(previous)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [initialView])
+
+  // "/" jumps to the search box on views that have one (not while typing).
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
+      const search = document.querySelector<HTMLInputElement>('input[data-search-shortcut]')
+      if (!search) return
+      event.preventDefault()
+      search.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   const selectView = (id: ViewId) => {
     if (id === 'accounts' && !canManage) return
+    if (id !== view) window.history.pushState({ ...window.history.state, inventoryView: id }, '')
     setView(id)
     setMobileNavOpen(false)
   }
@@ -272,8 +311,9 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
             <p className="text-xs text-muted-foreground">Appearance</p>
             <ThemeToggle />
           </div>
+          <SignedInSummary user={user} canManage={canManage} />
           {canManage && !databaseApiEnabled && <ResetDataButton full />}
-            <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start">Logout</Button></form>
+          <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start">Sign out</Button></form>
         </div>
       </motion.aside>
 
@@ -305,8 +345,9 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
                     <p className="text-xs text-muted-foreground">Appearance</p>
                     <ThemeToggle />
                   </div>
+                  <SignedInSummary user={user} canManage={canManage} />
                   {canManage && !databaseApiEnabled && <ResetDataButton full />}
-            <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start">Logout</Button></form>
+                  <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start">Sign out</Button></form>
                 </div>
               </div>
             </SheetContent>

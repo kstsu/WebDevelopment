@@ -3,6 +3,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { buildSeedData } from '@/lib/seed-data'
+import { toast } from 'sonner'
 import type {
   ActionResult,
   Category,
@@ -44,10 +45,31 @@ async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
   return payload.data
 }
 
-function syncApi(path: string, init: RequestInit, operation: string, resourceId?: string): void {
-  if (!databaseApiEnabled) return
+interface SyncOptions {
+  rollback: () => void
+  success: [title: string, description: string]
+}
 
-  void requestApi<unknown>(path, init).catch((error: unknown) => {
+function syncApi(path: string, init: RequestInit, operation: string, resourceId: string | undefined, options: SyncOptions): void {
+  const confirm = () => toast.success(options.success[0], { description: options.success[1] })
+  // Browser-only mode: the change is already saved locally.
+  if (!databaseApiEnabled) {
+    confirm()
+    return
+  }
+
+  // Database mode: confirm only once the server has saved it.
+  void requestApi<unknown>(path, init).then(confirm, (error: unknown) => {
+    // The screen updated before the request; undo that so a failed save never
+    // stays visible as if it had worked.
+    options.rollback()
+    // fetch() rejects with a TypeError ("Failed to fetch") when the network is down.
+    const offline = error instanceof TypeError
+    toast.error('Could not save change', {
+      description: offline
+        ? 'No connection to the server. Check your internet and try again.'
+        : error instanceof Error ? error.message : 'The server could not save this change. Your screen was restored.',
+    })
     console.error(JSON.stringify({
       event: 'inventory.sync_failed',
       operation,
@@ -128,6 +150,7 @@ export const useInventoryStore = create<InventoryState>()(
 
       // ── Products ────────────────────────────────────────────────────────
       addProduct: (data) => {
+        const previous = { products: get().products, movements: get().movements }
         const product: Product = {
           ...data,
           id: genId('prd'),
@@ -153,11 +176,12 @@ export const useInventoryStore = create<InventoryState>()(
                 ]
               : s.movements,
         }))
-        syncApi('/api/products', { method: 'POST', body: JSON.stringify(productPayload(data, product.id)) }, 'product.created', product.id)
+        syncApi('/api/products', { method: 'POST', body: JSON.stringify(productPayload(data, product.id)) }, 'product.created', product.id, { success: ['Product added', `“${product.name}” is now part of your catalog.`], rollback: () => useInventoryStore.setState(previous) })
         return product
       },
 
       updateProduct: (id, data) => {
+        const previous = { products: get().products, movements: get().movements }
         set((s) => {
           const current = s.products.find((p) => p.id === id)
           if (!current) return s
@@ -187,20 +211,22 @@ export const useInventoryStore = create<InventoryState>()(
             movements,
           }
         })
-        syncApi(`/api/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(productPayload(data)) }, 'product.updated', id)
+        syncApi(`/api/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(productPayload(data)) }, 'product.updated', id, { success: ['Product updated', `“${data.name.trim()}” was saved.`], rollback: () => useInventoryStore.setState(previous) })
       },
 
       deleteProduct: (id) => {
         if (!writesAllowed) return { ok: false, message: writeDenied }
         const product = get().products.find((p) => p.id === id)
         if (!product) return { ok: false, message: 'Product not found.' }
+        const previous = { products: get().products }
         set((s) => ({ products: s.products.filter((p) => p.id !== id) }))
-        syncApi(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'product.deleted', id)
+        syncApi(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'product.deleted', id, { success: ['Product deleted', `“${product.name}” was removed from the catalog.`], rollback: () => useInventoryStore.setState(previous) })
         return { ok: true, message: `“${product.name}” was deleted.` }
       },
 
       // ── Stock operations ────────────────────────────────────────────────
       stockIn: (productId, qty, note) => {
+        const previous = { products: get().products, movements: get().movements }
         set((s) => {
           const product = s.products.find((p) => p.id === productId)
           if (!product || qty <= 0) return s
@@ -226,7 +252,7 @@ export const useInventoryStore = create<InventoryState>()(
             ],
           }
         })
-        syncApi(`/api/products/${encodeURIComponent(productId)}/stock`, { method: 'POST', body: JSON.stringify({ mode: 'IN', quantity: qty, note }) }, 'stock.in', productId)
+        syncApi(`/api/products/${encodeURIComponent(productId)}/stock`, { method: 'POST', body: JSON.stringify({ mode: 'IN', quantity: qty, note }) }, 'stock.in', productId, { success: ['Stock in recorded', `${qty} added. Saved to inventory.`], rollback: () => useInventoryStore.setState(previous) })
       },
 
       stockOut: (productId, qty, note) => {
@@ -240,6 +266,7 @@ export const useInventoryStore = create<InventoryState>()(
             message: `Only ${product.quantity} ${product.unit} available in stock.`,
           }
         }
+        const previous = { products: get().products, movements: get().movements }
         const resultQuantity = product.quantity - qty
         set((s) => ({
           products: s.products.map((p) =>
@@ -261,7 +288,7 @@ export const useInventoryStore = create<InventoryState>()(
             ...s.movements,
           ],
         }))
-        syncApi(`/api/products/${encodeURIComponent(productId)}/stock`, { method: 'POST', body: JSON.stringify({ mode: 'OUT', quantity: qty, note }) }, 'stock.out', productId)
+        syncApi(`/api/products/${encodeURIComponent(productId)}/stock`, { method: 'POST', body: JSON.stringify({ mode: 'OUT', quantity: qty, note }) }, 'stock.out', productId, { success: ['Stock out recorded', `${qty} ${product.unit} issued. Remaining: ${resultQuantity}.`], rollback: () => useInventoryStore.setState(previous) })
         return { ok: true }
       },
 
@@ -294,6 +321,7 @@ export const useInventoryStore = create<InventoryState>()(
 
       // ── Categories ──────────────────────────────────────────────────────
       addCategory: (data) => {
+        const previous = { categories: get().categories }
         const category = { id: genId('cat'), name: data.name.trim(), description: data.description.trim(), createdAt: nowIso() }
         set((s) => ({
           categories: [
@@ -301,10 +329,11 @@ export const useInventoryStore = create<InventoryState>()(
             category,
           ],
         }))
-        syncApi('/api/categories', { method: 'POST', body: JSON.stringify({ ...data, id: category.id }) }, 'category.created', category.id)
+        syncApi('/api/categories', { method: 'POST', body: JSON.stringify({ ...data, id: category.id }) }, 'category.created', category.id, { success: ['Category added', `“${category.name}” is ready to use.`], rollback: () => useInventoryStore.setState(previous) })
       },
 
       updateCategory: (id, data) => {
+        const previous = { categories: get().categories }
         set((s) => ({
           categories: s.categories.map((c) =>
             c.id === id
@@ -312,7 +341,7 @@ export const useInventoryStore = create<InventoryState>()(
               : c,
           ),
         }))
-        syncApi(`/api/categories/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }, 'category.updated', id)
+        syncApi(`/api/categories/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }, 'category.updated', id, { success: ['Category updated', `“${data.name.trim()}” was saved.`], rollback: () => useInventoryStore.setState(previous) })
       },
 
       deleteCategory: (id) => {
@@ -326,13 +355,15 @@ export const useInventoryStore = create<InventoryState>()(
             message: `Cannot delete “${cat?.name ?? 'category'}” — ${inUse} product${inUse === 1 ? ' is' : 's are'} still assigned to it.`,
           }
         }
+        const previous = { categories }
         set((s) => ({ categories: s.categories.filter((c) => c.id !== id) }))
-        syncApi(`/api/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'category.deleted', id)
+        syncApi(`/api/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'category.deleted', id, { success: ['Category deleted', 'The category was removed.'], rollback: () => useInventoryStore.setState(previous) })
         return { ok: true, message: 'Category deleted.' }
       },
 
       // ── Suppliers ───────────────────────────────────────────────────────
       addSupplier: (data) => {
+        const previous = { suppliers: get().suppliers }
         const supplier = { ...data, name: data.name.trim(), id: genId('sup'), createdAt: nowIso() }
         set((s) => ({
           suppliers: [
@@ -340,16 +371,17 @@ export const useInventoryStore = create<InventoryState>()(
             supplier,
           ],
         }))
-        syncApi('/api/suppliers', { method: 'POST', body: JSON.stringify(data) }, 'supplier.created', supplier.id)
+        syncApi('/api/suppliers', { method: 'POST', body: JSON.stringify({ ...data, id: supplier.id }) }, 'supplier.created', supplier.id, { success: ['Supplier added', `“${supplier.name}” can now be linked to products.`], rollback: () => useInventoryStore.setState(previous) })
       },
 
       updateSupplier: (id, data) => {
+        const previous = { suppliers: get().suppliers }
         set((s) => ({
           suppliers: s.suppliers.map((sup) =>
             sup.id === id ? { ...sup, ...data, name: data.name.trim() } : sup,
           ),
         }))
-        syncApi(`/api/suppliers/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }, 'supplier.updated', id)
+        syncApi(`/api/suppliers/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(data) }, 'supplier.updated', id, { success: ['Supplier updated', `“${data.name.trim()}” was saved.`], rollback: () => useInventoryStore.setState(previous) })
       },
 
       deleteSupplier: (id) => {
@@ -363,8 +395,9 @@ export const useInventoryStore = create<InventoryState>()(
             message: `Cannot delete “${sup?.name ?? 'supplier'}” — ${inUse} product${inUse === 1 ? ' is' : 's are'} still linked to it.`,
           }
         }
+        const previous = { suppliers }
         set((s) => ({ suppliers: s.suppliers.filter((x) => x.id !== id) }))
-        syncApi(`/api/suppliers/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'supplier.deleted', id)
+        syncApi(`/api/suppliers/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'supplier.deleted', id, { success: ['Supplier deleted', 'The supplier was removed.'], rollback: () => useInventoryStore.setState(previous) })
         return { ok: true, message: 'Supplier deleted.' }
       },
 

@@ -68,7 +68,9 @@ export function MovementsView() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-             placeholder="Search by product or note…"
+             placeholder="Search by product or note  (press /)"
+            data-search-shortcut
+            aria-keyshortcuts="/"
             className="pl-9"
             aria-label="Search movements"
           />
