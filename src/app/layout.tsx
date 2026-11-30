@@ -15,13 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "naokoffi☕ — Inventory Management",
+  title: "naokoffi — Inventory",
   description:
     "Manage naokoffi’s coffee beans, tea, pastries, ingredients and takeaway supplies in one inventory workspace.",
   keywords: ["Philippines cafe", "coffee shop", "inventory", "PHP stock", "management system"],
-  icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
-  },
 };
 
 export default function RootLayout({

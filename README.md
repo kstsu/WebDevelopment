@@ -1,48 +1,168 @@
-# Inventory Management System
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/naokoffi-logo-white.png">
+    <img src="docs/logo-dark.png" alt="naokoffi" width="140">
+  </picture>
+</p>
 
-A Next.js 16 App Router app built with React 19, TypeScript, Tailwind CSS 4, shadcn/ui, and Zustand. The workspace includes a stock dashboard, product catalog, categories, suppliers, stock movement history, and light/dark themes.
+# naokoffi Inventory
 
-## Run locally
+The stock room for naokoffi, in one place. Staff check what's on the shelf, managers record deliveries and usage, and the owner sees what the inventory is worth, all from a laptop at the counter or a phone in the back room.
 
-Use Node.js 22 LTS and npm. From the repository root run `npm ci`, then `npm run dev`. Open `http://localhost:3000`. No database or configuration file is required. If you have an existing `.env` that enables database sync, set `NEXT_PUBLIC_DATABASE_ENABLED=false` and restart the server to use browser mode.
+![Dashboard](docs/screenshots/dashboard.png)
 
-## Roles and Test Accounts
+## What it tracks
 
-The first login initializes the local development account store. An existing development store without an Owner gets the test Owner on its next auth lookup, provided that email is unused. Existing accounts and sessions are preserved. **Development test credentials only:**
+| | |
+| --- | --- |
+| **Products** | Beans, tea, pastries, syrups and takeaway supplies, each with a SKU, shelf location, unit, cost and selling price, and a reorder point |
+| **Categories** | Coffee Beans, Tea & Beverages, Pastries & Bakery, Syrups & Ingredients, Cups & Takeaway, or your own |
+| **Suppliers** | Who supplies what, with the contact person, email, phone and address |
+| **Inventory history** | Every delivery, usage and correction, with the quantity, the stock left afterwards and a note |
 
-| Role | Email | Password | Access |
-| --- | --- | --- | --- |
-| Owner | `owner@example.com` | `owner123` | All inventory actions, stock changes, reset, and Accounts; can create Admin and Staff accounts |
-| Admin | `admin@example.com` | `admin123` | All inventory actions, stock changes, reset, and Accounts; can create Staff accounts only |
-| Staff | `staff@example.com` | `staff123` | Browse, search, filter, and view inventory history; no writes or Accounts access |
+Prices are in Philippine pesos (₱).
 
-Sign in at `/`. A valid session opens `/inventory`. Switching tabs, including **Accounts** for Owners and Admins, stays on `/inventory` without reloading. Owners and Admins can also open `/accounts` directly. Enter a full name, email, and password (at least eight characters) to create an account. Owners can choose **Staff** or **Admin**; Admins can only assign **Staff**. The application does not offer creating another Owner or changing existing roles. Emails are case-insensitive. Sessions expire after eight hours; Logout revokes the session and returns to login. The server checks account creation, protected pages, and inventory API requests independently of the visible controls.
+## Who can do what
 
-Accounts and sessions live in `.auth/accounts.json`, outside the public directory and ignored by Git. The browser holds only an HttpOnly session cookie. Passwords use salted scrypt hashes. `src/server/auth.ts` owns authentication, role checks, and the single-process JSON storage adapter. Replace its storage operations with database calls before deploying multiple instances; the pages do not read the file directly. Test accounts are never seeded in production. Never deploy a development `.auth` directory.
+Everyone signs in with their own account. What you see depends on your role.
 
-In **Accounts**, open a card's actions menu to deactivate, reactivate, or permanently delete the account. Owners can manage Admin and Staff accounts; Admins can manage Staff accounts only. Nobody can deactivate or delete their own account or an Owner. Deactivation preserves the account but revokes all of its sessions and blocks sign-in. Reactivation allows a fresh sign-in without restoring old sessions. Deletion removes the account and its sessions without changing inventory records.
+| Role | Can do |
+| --- | --- |
+| **Staff** | Look up any product, category or supplier and read the inventory history. Staff can't change stock or records. |
+| **Admin** | Everything Staff can, plus record stock in and out, add and edit products, categories and suppliers, and create Staff accounts |
+| **Owner** | Everything Admin can, plus create Admin accounts |
 
-To provision a real Owner, set `AUTH_OWNER_EMAIL` to an unused email and `AUTH_OWNER_PASSWORD` to a unique password of 12–256 characters in the server environment, then sign in with those credentials. The server only provisions this account if no Owner exists; these variables do not promote an existing account or reset an existing Owner’s password. Remove the variables after provisioning and keep the account store on persistent, private storage. For an existing development store where the test Owner email is already in use, set these variables with a different email instead.
+Accounts can be deactivated (blocks sign-in and ends open sessions), reactivated or deleted from **Accounts**. Nobody can deactivate or delete their own account or the Owner. Sessions end after eight hours.
 
-### Manual verification
+## A tour
 
-- [ ] Signed out, open `/inventory` and `/accounts` directly: both return to login. Enter a wrong password and check the error.
-- [ ] Sign in as staff. Browse every view on desktop and mobile. Accounts, Add, Edit, Delete, Restock, stock changes, and Reset should not be available. Opening `/accounts` should return to inventory.
-- [ ] Sign in as admin. Create a category and supplier, create a product linked to them, change its stock, and check Inventory History. Edit and delete the test records, deleting the product first. Test Reset only on disposable sample inventory.
-- [ ] Switch through all tabs and confirm the URL stays `/inventory`. Compare Accounts with Suppliers in light and dark mode.
-- [ ] Create a staff account under Accounts. Log out and sign in with it; it should have the same restrictions as the test staff account.
-- [ ] Sign in as Owner. The role selector should offer only Staff and Admin. Create an Admin, then sign in with it and confirm its role field is fixed to Staff.
-- [ ] Using a temporary account, confirm deactivation revokes an existing session and blocks sign-in. Reactivate it and confirm a fresh login works, then delete it and confirm its card disappears. Check that Admins have no actions on Owner or Admin cards.
-- [ ] A signed-out inventory API request should return 401; an inventory write as staff should return 403 even when Atlas is not configured.
+### Signing in
 
-## Inventory persistence and optional Atlas sync
+Use the email and password your manager gave you. If they reset your password, you'll be asked to choose a new one (12 characters or more) before the inventory opens.
 
-### App accounts on Atlas
+![Sign-in page](docs/screenshots/login.png)
 
-Grant the server's Atlas database user `readWrite` on a separate database, such as `naokoffi_accounts_dev`, in addition to its inventory privileges. Set `AUTH_DATABASE_NAME=naokoffi_accounts_dev` in `.env.local`, set `AUTH_OWNER_EMAIL` and `AUTH_OWNER_PASSWORD` for initial provisioning, and restart. Sign in as that Owner. The app creates `Account` and `Session` collections and does not seed known test credentials in Atlas, even in development. Remove the bootstrap variables after the first successful sign-in. Keep this database's credentials private; direct write access can bypass app roles.
+### Dashboard
 
-Enabling Atlas auth does not import `.auth/accounts.json` or its sessions. Keep that file as a private backup, sign in fresh, and recreate accounts in the Accounts tab. Leaving `AUTH_DATABASE_NAME` unset preserves the existing JSON adapter. Atlas connection errors do not fall back to local accounts.
+The first thing you see after signing in. The top line tells you how many products need restocking. Below it:
 
-The browser store (`src/lib/store.ts`) starts with demo inventory and saves changes in localStorage. It is local to that browser, not a shared or tamper-proof database. The application blocks staff mutations, but someone controlling the browser can edit their own localStorage. Use server-owned inventory for authoritative records.
+- **Stock health:** the share of products above their reorder point.
+- **Totals:** product count, inventory value at cost and at retail, and low and out-of-stock counts.
+- **Charts:** units on hand and value by category.
+- **Needs Attention:** every product at or below its reorder point. Admins can restock straight from this list.
+- **Recent Movements:** the latest deliveries and usage.
 
-To enable the existing MongoDB inventory API, set `DATABASE_URL` to your Atlas connection string (including the inventory database name), set `NEXT_PUBLIC_DATABASE_ENABLED=true`, and restart or rebuild the app. Keep credentials server-side. The API uses the official MongoDB driver and transactions; it does not require a local MongoDB installation. Enabling inventory sync alone does not move accounts or upload existing browser inventory.
+A product is **Low Stock** once its quantity drops to its reorder point and **Out of Stock** at zero.
+
+### Products
+
+The full catalog. Search by name, SKU or description, filter by category or stock status, and sort by name, stock level or value. The bar under each quantity shows how far it is above the reorder point.
+
+![Products](docs/screenshots/products.png)
+
+Searching "beans" narrows the list to coffee:
+
+![Searching products](docs/screenshots/products-search.png)
+
+Admins and the Owner also see **Add Product**, and each row gets an actions menu with **Stock in**, **Stock out**, **Edit** and **Delete**. Stock out won't let you issue more than is on the shelf.
+
+### Categories and suppliers
+
+![Categories](docs/screenshots/categories.png)
+
+![Suppliers](docs/screenshots/suppliers.png)
+
+A category or supplier can't be deleted while products are still linked to it, so nothing ends up orphaned.
+
+### Inventory history
+
+Every change to stock, newest first. Filter by **Stock In**, **Stock Out** or **Adjustment**, or search by product or note ("Weekend breakfast service", "Fresh pastry delivery…"). The history keeps the product name even after a product is deleted.
+
+![Inventory history](docs/screenshots/inventory-history.png)
+
+### Dark mode and phones
+
+Switch between light and dark mode with the moon/sun button in the sidebar or on the sign-in page; the naokoffi logo follows the theme. On a phone, the menu button at the top left opens the navigation.
+
+![Dashboard in dark mode](docs/screenshots/dashboard-dark.png)
+
+<p>
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on a phone" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-menu.png" alt="Navigation menu on a phone" width="260">
+</p>
+
+---
+
+## Running it
+
+You need Node.js 22 LTS and npm.
+
+```bash
+npm ci
+cp .env.example .env.local   # then fill it in, see below
+npm run dev                  # http://localhost:3000
+```
+
+For production, `npm run build`, then `npm run start`.
+
+### Where the data lives
+
+Inventory and accounts are stored separately, and each can run locally or on MongoDB Atlas.
+
+| | Local (default) | MongoDB Atlas |
+| --- | --- | --- |
+| **Inventory** | Saved in each browser's local storage. Fine for trying the app; not shared between devices. | Set `DATABASE_URL` (Atlas connection string including the database name) and `NEXT_PUBLIC_DATABASE_ENABLED=true`, then restart or rebuild. |
+| **Accounts and sessions** | `.auth/accounts.json` on the server (Git-ignored). Single server process only. | Set `AUTH_DATABASE_NAME` to a separate database, e.g. `naokoffi_accounts_dev`. The app creates `Account` and `Session` collections. |
+
+In browser-only mode, Admins get a **Reset sample inventory** button for demos. With the database enabled there is no in-app reset: the Atlas records are the shop's real stock, and the reset endpoint is refused on the server.
+
+**For a real shop, use Atlas for both.** Browser storage is per-device, and someone with access to the browser can edit it. Only the server-side database is authoritative.
+
+The Atlas database user needs `readWrite` on both the inventory and accounts databases. Turning on Atlas doesn't copy anything across: existing browser inventory isn't uploaded, and accounts in `.auth/accounts.json` aren't imported, so recreate them under **Accounts**. If Atlas is unreachable, sign-in fails; the app doesn't fall back to local accounts.
+
+### Creating the first Owner
+
+Set these in the server environment and restart:
+
+```
+AUTH_OWNER_EMAIL="owner@your-cafe.ph"
+AUTH_OWNER_PASSWORD="<unique, 12–256 characters>"
+```
+
+Sign in with them once, then **remove both variables**. They only create an Owner if none exists; they never promote an existing account or reset a password.
+
+### Local test accounts
+
+With local account storage (no `AUTH_DATABASE_NAME`) in development only, the app seeds three test accounts and lists them on the sign-in page:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Owner | `owner@example.com` | `owner123` |
+| Admin | `admin@example.com` | `admin123` |
+| Staff | `staff@example.com` | `staff123` |
+
+They are never created in production or on Atlas. Never deploy a development `.auth` directory.
+
+### Security notes
+
+- The browser only holds an HttpOnly session cookie; passwords are salted scrypt hashes.
+- Roles are enforced on the server for pages, account actions and every inventory API request, regardless of which buttons are shown. A signed-out API request returns 401; a write from Staff returns 403.
+- Keep database credentials server-side. Anyone with direct write access to the accounts database can bypass app roles.
+- Authentication lives in `src/server/auth.ts`; the inventory API is under `src/app/api/`.
+
+### Release checklist
+
+- [ ] Signed out, open `/inventory` and `/accounts` directly: both return to sign-in. A wrong password shows an error.
+- [ ] As Staff, browse every view on desktop and phone. Accounts, Add, Edit, Delete, Restock, stock changes and Reset aren't available; `/accounts` returns to inventory.
+- [ ] As Admin, create a category and supplier, a product linked to them, change its stock and find it in Inventory History. Delete the test records, product first.
+- [ ] Switching tabs keeps the URL at `/inventory`. Check Accounts and Suppliers in light and dark mode.
+- [ ] Create a Staff account, sign in with it and confirm Staff restrictions.
+- [ ] As Owner, the role selector offers only Staff and Admin. A new Admin's role selector is fixed to Staff.
+- [ ] With a temporary account: deactivating ends its session and blocks sign-in; reactivating allows a fresh sign-in; deleting removes its card. Admins have no actions on Owner or Admin cards.
+
+### Built with
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Zustand, Recharts, Framer Motion and the MongoDB Node.js driver.
+
+Screenshots in `docs/screenshots/` were taken from a Staff account, so they show the read-only view.
