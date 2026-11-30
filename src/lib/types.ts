@@ -48,6 +48,8 @@ export interface StockMovement {
   resultQuantity: number
   note: string
   date: string
+  /** Who recorded it. Missing on sample data and records made before this was tracked. */
+  recordedBy?: { email: string; name: string }
 }
 
 export type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'

@@ -48,7 +48,8 @@ export function MovementsView() {
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
     )
     return sorted.filter((m) => {
-      const matchesSearch = q === '' || m.productName.toLowerCase().includes(q) || m.note.toLowerCase().includes(q)
+      const by = m.recordedBy ? `${m.recordedBy.name} ${m.recordedBy.email}`.toLowerCase() : ''
+      const matchesSearch = q === '' || m.productName.toLowerCase().includes(q) || m.note.toLowerCase().includes(q) || by.includes(q)
       const matchesType = typeFilter === 'all' || m.type === (typeFilter as MovementType)
       return matchesSearch && matchesType
     })
@@ -68,7 +69,7 @@ export function MovementsView() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-             placeholder="Search by product or note  (press /)"
+             placeholder="Search by product, note or person  (press /)"
             data-search-shortcut
             aria-keyshortcuts="/"
             className="pl-9"
@@ -127,6 +128,7 @@ export function MovementsView() {
                     <TableHead>Type</TableHead>
                     <TableHead className="text-right">Change</TableHead>
                     <TableHead className="hidden text-right sm:table-cell">Stock After</TableHead>
+                    <TableHead className="hidden min-w-36 md:table-cell">Recorded by</TableHead>
                     <TableHead className="hidden min-w-48 lg:table-cell">Note</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -159,6 +161,13 @@ export function MovementsView() {
                         </TableCell>
                         <TableCell className="hidden text-right tabular-nums sm:table-cell">
                           {formatNumber(movement.resultQuantity)}
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          {movement.recordedBy ? (
+                            <span className="block max-w-44 truncate text-sm" title={movement.recordedBy.email}>{movement.recordedBy.name}</span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">Not recorded</span>
+                          )}
                         </TableCell>
                         <TableCell className="hidden max-w-72 truncate text-sm text-muted-foreground lg:table-cell">
                           {movement.note}

@@ -57,7 +57,7 @@ export function mapProduct(row: {
   }
 }
 
-export function mapMovement(row: { id: string; productId: string | null; productName: string; type: string; quantity: number; resultQuantity: number; note: string; date: Date }): StockMovement {
+export function mapMovement(row: { id: string; productId: string | null; productName: string; type: string; quantity: number; resultQuantity: number; note: string; date: Date; recordedBy?: { email: string; name: string } }): StockMovement {
   return {
     id: row.id,
     productId: row.productId ?? '',
@@ -67,5 +67,6 @@ export function mapMovement(row: { id: string; productId: string | null; product
     resultQuantity: row.resultQuantity,
     note: row.note,
     date: row.date.toISOString(),
+    ...(row.recordedBy ? { recordedBy: { email: row.recordedBy.email, name: row.recordedBy.name } } : {}),
   }
 }

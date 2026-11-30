@@ -1,5 +1,5 @@
 import { currentAccount } from '@/server/auth'
-import { canManageInventory } from '@/lib/auth-types'
+import { canManageInventory, type AccountSummary } from '@/lib/auth-types'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { MongoServerError } from 'mongodb'
@@ -47,7 +47,7 @@ export function problem(error: unknown, request: Request): NextResponse {
   }, { status: 500, headers: { 'Content-Type': 'application/problem+json', 'Cache-Control': 'no-store' } })
 }
 
-export async function withProblemHandling(handler: () => Promise<Response>, request: Request): Promise<Response> {
+export async function withProblemHandling(handler: (user: AccountSummary) => Promise<Response>, request: Request): Promise<Response> {
   const user = await currentAccount()
   if (!user) return problem(new InventoryError(401, 'unauthenticated', 'Please sign in.'), request)
   if (!['GET', 'HEAD'].includes(request.method) && !canManageInventory(user.role)) {
@@ -59,5 +59,5 @@ export async function withProblemHandling(handler: () => Promise<Response>, requ
       request,
     ))
   }
-  return handler().catch((error: unknown) => problem(error, request))
+  return handler(user).catch((error: unknown) => problem(error, request))
 }

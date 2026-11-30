@@ -7,11 +7,11 @@ import { productInputSchema } from '@/server/inventory/schemas'
 type RouteContext = { params: Promise<{ id: string }> }
 
 export async function PUT(request: Request, context: RouteContext) {
-  return withProblemHandling(async () => {
+  return withProblemHandling(async (user) => {
     await ensureSeeded()
     const { id } = await context.params
     const input = productInputSchema.parse(await readJson(request))
-    const product = await updateProduct(id, input)
+    const product = await updateProduct(id, input, { email: user.email, name: user.fullName })
     if (!product) throw new InventoryError(404, 'not_found', 'Product not found.')
     return json({ data: mapProduct(product) })
   }, request)

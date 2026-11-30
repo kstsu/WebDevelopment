@@ -216,12 +216,12 @@ function useWorkspaceReady() {
 
 // ─── App shell ──────────────────────────────────────────────────────────────
 
-export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { user: AccountIdentity; initialView?: ViewId; accounts?: AccountSummary[] }) {
+export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { user: AccountIdentity & { fullName?: string }; initialView?: ViewId; accounts?: AccountSummary[] }) {
   const canManage = canManageInventory(user.role)
   React.useEffect(() => {
-    setInventoryWriteAccess(canManage)
+    setInventoryWriteAccess(canManage, { email: user.email, name: user.fullName || user.email })
     return () => setInventoryWriteAccess(false)
-  }, [canManage])
+  }, [canManage, user.email, user.fullName])
   const [selectedView, setView] = useState<ViewId>(initialView)
   const view = !canManage && selectedView === 'accounts' ? 'dashboard' : selectedView
   const [mobileNavOpen, setMobileNavOpen] = useState(false)

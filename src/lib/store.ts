@@ -27,7 +27,11 @@ const nowIso = () => new Date().toISOString()
 export const databaseApiEnabled = process.env.NEXT_PUBLIC_DATABASE_ENABLED === 'true'
 
 let writesAllowed = false
-export function setInventoryWriteAccess(allowed: boolean) { writesAllowed = allowed }
+let currentActor: { email: string; name: string } | undefined
+export function setInventoryWriteAccess(allowed: boolean, actor?: { email: string; name: string }) {
+  writesAllowed = allowed
+  currentActor = allowed ? actor : undefined
+}
 const writeDenied = 'Owner or admin access required.'
 
 async function requestApi<T>(path: string, init?: RequestInit): Promise<T> {
@@ -171,6 +175,7 @@ export const useInventoryStore = create<InventoryState>()(
                     resultQuantity: product.quantity,
                     note: 'Initial stock recorded on product creation',
                     date: nowIso(),
+                    recordedBy: currentActor,
                   },
                   ...s.movements,
                 ]
@@ -202,6 +207,7 @@ export const useInventoryStore = create<InventoryState>()(
                 resultQuantity: data.quantity,
                 note: 'Stock level corrected via product edit',
                 date: nowIso(),
+                recordedBy: currentActor,
               },
               ...movements,
             ]
@@ -247,6 +253,7 @@ export const useInventoryStore = create<InventoryState>()(
                 resultQuantity,
                 note: note.trim() || 'Stock received',
                 date: nowIso(),
+                recordedBy: currentActor,
               },
               ...s.movements,
             ],
@@ -284,6 +291,7 @@ export const useInventoryStore = create<InventoryState>()(
               resultQuantity,
               note: note.trim() || 'Stock issued',
               date: nowIso(),
+              recordedBy: currentActor,
             },
             ...s.movements,
           ],
@@ -312,6 +320,7 @@ export const useInventoryStore = create<InventoryState>()(
                 resultQuantity: countedQty,
                 note: note.trim() || 'Manual stock adjustment',
                 date: nowIso(),
+                recordedBy: currentActor,
               },
               ...s.movements,
             ],
