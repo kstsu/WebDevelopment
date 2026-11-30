@@ -369,7 +369,10 @@ export const useInventoryStore = create<InventoryState>()(
       },
 
       // ── Utility ─────────────────────────────────────────────────────────
+      // Restores the sample catalog in browser-only mode. With the database
+      // enabled the records are real, so reset is not available.
       resetData: () => {
+        if (databaseApiEnabled) return
         const fresh = buildSeedData()
         set({
           products: fresh.products,
@@ -377,11 +380,6 @@ export const useInventoryStore = create<InventoryState>()(
           suppliers: fresh.suppliers,
           movements: fresh.movements,
         })
-        if (databaseApiEnabled) {
-          void requestApi('/api/inventory/reset', { method: 'POST' }).then(() => useInventoryStore.getState().hydrateFromApi()).catch((error: unknown) => {
-            console.error(JSON.stringify({ event: 'inventory.sync_failed', operation: 'inventory.reset', error: error instanceof Error ? error.message : 'unknown_error' }))
-          })
-        }
       },
       })
     },

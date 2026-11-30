@@ -137,7 +137,7 @@ function SupplierDialog({ open, supplier, onClose }: SupplierDialogProps) {
               id="sup-name"
               value={form.name}
               onChange={(e) => setField('name')(e.target.value)}
-              placeholder="e.g. Brightline Electronics"
+              placeholder="e.g. Batangas Coffee Co."
               aria-invalid={!!error}
             />
           </div>
@@ -148,7 +148,7 @@ function SupplierDialog({ open, supplier, onClose }: SupplierDialogProps) {
                 id="sup-contact"
                 value={form.contactPerson}
                 onChange={(e) => setField('contactPerson')(e.target.value)}
-                placeholder="e.g. Maya Chen"
+                placeholder="e.g. Maya Santos"
               />
             </div>
             <div className="space-y-2">
@@ -157,7 +157,7 @@ function SupplierDialog({ open, supplier, onClose }: SupplierDialogProps) {
                 id="sup-phone"
                 value={form.phone}
                 onChange={(e) => setField('phone')(e.target.value)}
-                placeholder="e.g. +1 (555) 014-2298"
+                placeholder="e.g. +63 917 555 2298"
               />
             </div>
           </div>
@@ -178,7 +178,7 @@ function SupplierDialog({ open, supplier, onClose }: SupplierDialogProps) {
               rows={2}
               value={form.address}
               onChange={(e) => setField('address')(e.target.value)}
-              placeholder="Street, city, state, ZIP"
+              placeholder="Street, barangay, city, province"
             />
           </div>
           {error && (

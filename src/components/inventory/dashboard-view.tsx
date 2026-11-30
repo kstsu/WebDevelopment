@@ -10,7 +10,6 @@ import {
   PackageMinus,
   PackagePlus,
   Scale,
-  Sparkles,
   XCircle,
 } from 'lucide-react'
 import {
@@ -41,7 +40,8 @@ import { getStockStatus, useInventoryStore } from '@/lib/store'
 import type { Product, StockMovement, ViewId } from '@/lib/types'
 import type { QuickStockFn } from '@/components/inventory/app-shell'
 
-const CHART_COLORS = ['#292524', '#57534e', '#78716c', '#a8a29e', '#d6d3d1']
+// Theme tokens, so charts follow light/dark mode.
+const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 
 interface DashboardViewProps {
   onNavigate: (view: ViewId) => void
@@ -188,13 +188,16 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
       <section className="relative overflow-hidden rounded-md border border-border bg-card px-6 py-6 md:px-8 md:py-7">
         <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="max-w-xl">
-            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Operations snapshot
-            </div>
-            <h2 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">Ready for the next coffee rush.</h2>
+            <p className="eyebrow">Today</p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight md:text-3xl">
+              {attentionList.length === 0
+                ? 'Everything is stocked.'
+                : `${attentionList.length} ${attentionList.length === 1 ? 'product needs' : 'products need'} restocking.`}
+            </h2>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
-              Keep beans, pastries and cafe essentials stocked for every service.
+              {stats.outOfStock.length > 0
+                ? `${stats.outOfStock.length} out of stock, ${stats.lowStock.length} running low.`
+                : `${formatNumber(stats.totalUnits)} units on hand across ${categories.length} categories.`}
             </p>
             <Button
               variant="default"
@@ -307,7 +310,7 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
                       cursor={{ fill: 'currentColor', fillOpacity: 0.06 }}
                       content={<ChartTooltip />}
                     />
-                    <Bar dataKey="units" radius={[4, 4, 0, 0]} fill="#10b981" maxBarSize={56} />
+                    <Bar dataKey="units" radius={[4, 4, 0, 0]} fill="var(--chart-2)" maxBarSize={56} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
@@ -459,17 +462,7 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
                       key={movement.id}
                       className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-accent/60"
                     >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
-                          movement.type === 'IN'
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                            : movement.type === 'OUT'
-                              ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                              : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
+                      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{movement.productName}</p>
                         <p className="truncate text-xs text-muted-foreground">
