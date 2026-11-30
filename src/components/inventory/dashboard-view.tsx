@@ -128,6 +128,39 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
   const products = useInventoryStore((s) => s.products)
   const categories = useInventoryStore((s) => s.categories)
   const movements = useInventoryStore((s) => s.movements)
+  const chartSectionRef = React.useRef<HTMLElement | null>(null)
+  const [hasScrolled, setHasScrolled] = React.useState(false)
+  const [chartsRevealed, setChartsRevealed] = React.useState(false)
+
+  React.useEffect(() => {
+    const onScroll = () => {
+      if (window.scrollY > 0) setHasScrolled(true)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  React.useEffect(() => {
+    if (!hasScrolled || chartsRevealed) return
+    const section = chartSectionRef.current
+    if (!section) return
+    if (typeof IntersectionObserver === 'undefined') {
+      const frame = window.requestAnimationFrame(() => setChartsRevealed(true))
+      return () => window.cancelAnimationFrame(frame)
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setChartsRevealed(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.1 },
+    )
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [hasScrolled, chartsRevealed])
 
   const stats = useMemo(() => {
     const totalUnits = products.reduce((sum, p) => sum + p.quantity, 0)
@@ -244,7 +277,9 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
             </div>
             <div>
               <p className="text-sm font-medium">Stock health</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{healthyProducts} of {products.length} products above reorder point</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {healthyProducts} of {products.length} products above reorder point
+              </p>
             </div>
           </div>
         </div>
@@ -283,7 +318,7 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
       </section>
 
       {/* Charts */}
-      <section aria-label="Charts" className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <section ref={chartSectionRef} aria-label="Charts" className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader className="p-5 pb-2">
             <CardTitle className="text-base">Stock Units by Category</CardTitle>
@@ -291,7 +326,11 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
           </CardHeader>
           <CardContent className="p-5 pt-2">
             <div className="h-72 w-full text-muted-foreground">
-              {stockByCategory.some((row) => row.units > 0) ? (
+              {!chartsRevealed ? (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  Scroll down to reveal charts.
+                </div>
+              ) : stockByCategory.some((row) => row.units > 0) ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={stockByCategory} margin={{ top: 8, right: 8, left: -12, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.18} vertical={false} />
@@ -329,7 +368,11 @@ export function DashboardView({ onNavigate, onQuickStock }: DashboardViewProps) 
           </CardHeader>
           <CardContent className="p-5 pt-2">
             <div className="h-72 w-full">
-              {valueByCategory.length > 0 ? (
+              {!chartsRevealed ? (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  Scroll down to reveal charts.
+                </div>
+              ) : valueByCategory.length > 0 ? (
                 <div className="flex h-full flex-col">
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">

@@ -167,11 +167,13 @@ function ResetDataButton({ full }: { full?: boolean }) {
 }
 
 // ─── Workspace readiness ────────────────────────────────────────────────────
-// The loader stays up until the saved inventory is restored (and, with the
-// database enabled, fetched). A short floor keeps it from flashing on fast loads.
+// The intro starts after the saved inventory is restored (and, with the
+// database enabled, fetched).
 
-const MIN_LOADER_MS = 450
-const EASE_OUT = [0.16, 1, 0.3, 1] as const
+const MIN_LOADER_MS = 1000
+const REDUCED_MOTION_LOADER_MS = 450
+const INTRO_EXIT_DURATION_MS = 900
+const INTRO_EXIT_BUFFER_MS = 100
 const EASE_IN = [0.4, 0, 1, 1] as const
 
 function waitForLocalInventory() {
@@ -188,7 +190,10 @@ function useWorkspaceReady() {
   const [ready, setReady] = useState(false)
   React.useEffect(() => {
     let cancelled = false
-    const minDelay = new Promise((resolve) => window.setTimeout(resolve, MIN_LOADER_MS))
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const minDelay = new Promise((resolve) =>
+      window.setTimeout(resolve, prefersReducedMotion ? REDUCED_MOTION_LOADER_MS : MIN_LOADER_MS),
+    )
     const inventory = waitForLocalInventory().then(async () => {
       if (!databaseApiEnabled) {
         toast.info('Using browser storage', {
@@ -225,12 +230,22 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
   const [selectedView, setView] = useState<ViewId>(initialView)
   const view = !canManage && selectedView === 'accounts' ? 'dashboard' : selectedView
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [introComplete, setIntroComplete] = useState(false)
   const [stockTarget, setStockTarget] = useState<{
     product: Product
     mode: 'IN' | 'OUT'
   } | null>(null)
-  const ready = useWorkspaceReady()
   const reduceMotion = useReducedMotion()
+  const ready = useWorkspaceReady()
+
+  React.useEffect(() => {
+    if (!ready) return
+    const timer = window.setTimeout(
+      () => setIntroComplete(true),
+      reduceMotion ? 0 : INTRO_EXIT_DURATION_MS + INTRO_EXIT_BUFFER_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [ready, reduceMotion])
 
   const openQuickStock: QuickStockFn = React.useCallback((product, mode) => {
     setStockTarget({ product, mode })
@@ -272,31 +287,28 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
 
   const loaderExit = (
     <AnimatePresence>
-      {!ready && (
+      {!introComplete && (
         <motion.div key="workspace-loader" exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE_IN }}>
-          <WorkspaceLoader />
+          <WorkspaceLoader
+            animateIntro={!reduceMotion}
+            finishIntro={ready && !reduceMotion}
+          />
         </motion.div>
       )}
     </AnimatePresence>
   )
 
   // Same tree position in both branches, so the loader's exit fade can play.
-  if (!ready) return <>{loaderExit}</>
+  if (!introComplete) return <>{loaderExit}</>
 
   const meta = VIEW_META[view]
-  // Entrance after sign-in: sidebar, then header, then content. Reduced motion keeps only the fade.
-  const enter = (delay: number, offset: { x?: number; y?: number }) => ({
-    initial: { opacity: 0, x: reduceMotion ? 0 : offset.x ?? 0, y: reduceMotion ? 0 : offset.y ?? 0 },
-    animate: { opacity: 1, x: 0, y: 0 },
-    transition: { duration: reduceMotion ? 0.1 : 0.32, delay: reduceMotion ? 0 : delay, ease: EASE_OUT },
-  })
 
   return (
     <>
       {loaderExit}
       <div className="min-h-screen bg-transparent">
       {/* Desktop sidebar */}
-      <motion.aside {...enter(0.05, { x: -16 })} className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
         <div className="flex h-20 items-center border-b border-sidebar-border/80 px-5">
           <Brand />
         </div>
@@ -315,10 +327,10 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
           {canManage && !databaseApiEnabled && <ResetDataButton full />}
           <form action={logoutAction}><Button type="submit" variant="ghost" className="w-full justify-start">Sign out</Button></form>
         </div>
-      </motion.aside>
+      </aside>
 
       {/* Content column */}
-      <motion.div {...enter(0.12, { y: 12 })} className="flex min-h-screen flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-col lg:pl-64">
         {/* Mobile top bar */}
         <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-border bg-background px-4 lg:hidden">
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -374,13 +386,7 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
         {/* View content */}
         <main className="flex-1 px-4 py-8 md:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-7xl">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={view}
-                initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
-                animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT } }}
-                exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_IN } }}
-              >
+            <div key={view}>
                 {view === 'dashboard' && (
                   <DashboardView onNavigate={selectView} onQuickStock={canManage ? openQuickStock : undefined} />
                 )}
@@ -389,12 +395,11 @@ export function AppShell({ user, initialView = 'dashboard', accounts = [] }: { u
                 {view === 'suppliers' && <SuppliersView canManage={canManage} />}
                 {view === 'accounts' && canManage && <AccountsView accounts={accounts} user={user} />}
                 {view === 'movements' && <MovementsView />}
-              </motion.div>
-            </AnimatePresence>
+            </div>
           </div>
         </main>
 
-      </motion.div>
+      </div>
 
       {/* Quick stock dialog, shared by dashboard + products views */}
       {canManage && stockTarget && <StockDialog
