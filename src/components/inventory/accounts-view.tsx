@@ -49,7 +49,7 @@ export function AccountsView({ accounts, user }: { accounts: AccountSummary[]; u
   }
   const roles = assignableAccountRoles[user.role]
   const canChooseRole = roles.length > 1
-  const dialogTitle = canChooseRole ? 'Add Account' : 'Add Staff Account'
+  const dialogTitle = canChooseRole ? 'Add account' : 'Add staff account'
   const selectedAction = confirmation && accountActions[confirmation.operation]
 
   function confirm(account: AccountSummary, operation: AccountAccessAction) {

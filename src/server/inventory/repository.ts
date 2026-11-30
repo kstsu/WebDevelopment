@@ -56,7 +56,11 @@ type MovementDoc = {
   resultQuantity: number
   note: string
   date: Date
+  recordedBy?: Actor
 }
+
+/** The signed-in person making a change; taken from the server session, never the request body. */
+export type Actor = { email: string; name: string }
 
 type AuditDoc = {
   _id: string
@@ -220,7 +224,7 @@ export async function listInventory() {
   }
 }
 
-export async function createProduct(input: ProductInput) {
+export async function createProduct(input: ProductInput, actor: Actor) {
   const id = input.id ?? productId()
   const now = new Date()
   const product: ProductDoc = {
@@ -258,6 +262,7 @@ export async function createProduct(input: ProductInput) {
         resultQuantity: input.quantity,
         note: 'Initial stock recorded on product creation',
         date: new Date(),
+        recordedBy: actor,
       }, { session })
     }
     await auditLogs.insertOne(auditDoc('product.created', 'product', id), { session })
@@ -266,7 +271,7 @@ export async function createProduct(input: ProductInput) {
   return row(product)
 }
 
-export async function updateProduct(id: string, input: ProductInput) {
+export async function updateProduct(id: string, input: ProductInput, actor: Actor) {
   const [products, movements, auditLogs] = await Promise.all([
     getCollection<ProductDoc>(COLLECTIONS.products),
     getCollection<MovementDoc>(COLLECTIONS.movements),
@@ -307,6 +312,7 @@ export async function updateProduct(id: string, input: ProductInput) {
         resultQuantity: input.quantity,
         note: 'Stock level corrected via product edit',
         date: new Date(),
+        recordedBy: actor,
       }, { session })
     }
     await auditLogs.insertOne(auditDoc('product.updated', 'product', id), { session })
@@ -445,7 +451,7 @@ export async function deleteSupplier(id: string) {
   return { conflict: false, supplier: row(supplier) }
 }
 
-export async function applyStock(id: string, input: StockInput) {
+export async function applyStock(id: string, input: StockInput, actor: Actor) {
   const [products, movements, auditLogs] = await Promise.all([
     getCollection<ProductDoc>(COLLECTIONS.products),
     getCollection<MovementDoc>(COLLECTIONS.movements),
@@ -483,6 +489,7 @@ export async function applyStock(id: string, input: StockInput) {
       resultQuantity: nextQuantity,
       note: input.note || 'Stock updated',
       date: new Date(),
+      recordedBy: actor,
     }
     await movements.insertOne(movement, { session })
 

@@ -105,7 +105,6 @@ function SupplierDialog({ open, supplier, onClose }: SupplierDialogProps) {
         phone: form.phone.trim(),
         address: form.address.trim(),
       })
-      toast.success('Supplier updated', { description: `“${form.name.trim()}” was saved.` })
     } else {
       addSupplier({
         name: form.name,
@@ -113,9 +112,6 @@ function SupplierDialog({ open, supplier, onClose }: SupplierDialogProps) {
         email: form.email.trim(),
         phone: form.phone.trim(),
         address: form.address.trim(),
-      })
-      toast.success('Supplier added', {
-        description: `“${form.name.trim()}” can now be linked to products.`,
       })
     }
     onClose()
@@ -125,7 +121,7 @@ function SupplierDialog({ open, supplier, onClose }: SupplierDialogProps) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto custom-scrollbar sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Supplier' : 'Add Supplier'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit supplier' : 'Add supplier'}</DialogTitle>
           <DialogDescription>
             Vendors you purchase stock from. Products link to one supplier.
           </DialogDescription>
@@ -225,9 +221,7 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
   const confirmDelete = () => {
     if (!deleteTarget) return
     const result = deleteSupplier(deleteTarget.id)
-    if (result.ok) {
-      toast.success('Supplier deleted', { description: result.message })
-    } else {
+    if (!result.ok) {
       toast.error('Cannot delete supplier', { description: result.message })
     }
     setDeleteOpen(false)
@@ -247,7 +241,7 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
           }}
         >
           <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Add Supplier
+          Add supplier
         </Button>}
       </div>
 
@@ -269,7 +263,7 @@ export function SuppliersView({ canManage }: { canManage: boolean }) {
               }}
             >
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Add Supplier
+              Add supplier
             </Button>}
           </CardContent>
         </Card>

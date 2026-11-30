@@ -68,10 +68,8 @@ function CategoryDialog({ open, category, onClose }: CategoryDialogProps) {
     }
     if (isEdit && category) {
       updateCategory(category.id, { name: trimmed, description: description.trim() })
-      toast.success('Category updated', { description: `“${trimmed}” was saved.` })
     } else {
       addCategory({ name: trimmed, description: description.trim() })
-      toast.success('Category added', { description: `“${trimmed}” is ready to use.` })
     }
     onClose()
   }
@@ -80,7 +78,7 @@ function CategoryDialog({ open, category, onClose }: CategoryDialogProps) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Category' : 'Add Category'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit category' : 'Add category'}</DialogTitle>
           <DialogDescription>
             Categories help you group products and analyze stock by segment.
           </DialogDescription>
@@ -150,9 +148,7 @@ export function CategoriesView({ canManage }: { canManage: boolean }) {
   const confirmDelete = () => {
     if (!deleteTarget) return
     const result = deleteCategory(deleteTarget.id)
-    if (result.ok) {
-      toast.success('Category deleted', { description: result.message })
-    } else {
+    if (!result.ok) {
       toast.error('Cannot delete category', { description: result.message })
     }
     setDeleteOpen(false)
@@ -173,7 +169,7 @@ export function CategoriesView({ canManage }: { canManage: boolean }) {
           }}
         >
           <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Add Category
+          Add category
         </Button>}
       </div>
 
@@ -195,7 +191,7 @@ export function CategoriesView({ canManage }: { canManage: boolean }) {
               }}
             >
               <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Add Category
+              Add category
             </Button>}
           </CardContent>
         </Card>
@@ -243,13 +239,10 @@ export function CategoriesView({ canManage }: { canManage: boolean }) {
                       </Button>
                     </div>}
                   </div>
-                  <div className="mt-auto flex items-center justify-between">
+                  <div className="mt-auto">
                     <Badge variant="secondary">
                       {count} product{count === 1 ? '' : 's'}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      ID {cat.id.slice(0, 8)}
-                    </span>
                   </div>
                 </CardContent>
               </Card>

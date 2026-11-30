@@ -3,7 +3,6 @@
 import * as React from 'react'
 import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, PackageMinus, PackagePlus } from 'lucide-react'
-import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -62,14 +61,8 @@ export function StockDialog({ open, product, mode, onClose }: StockDialogProps) 
         setError(result.message ?? 'Could not record stock out.')
         return
       }
-      toast.success('Stock out recorded', {
-        description: `${parsedQty} ${product.unit} of “${product.name}” issued. Remaining: ${formatNumber(product.quantity - parsedQty)}.`,
-      })
     } else {
       stockIn(product.id, parsedQty, note)
-      toast.success('Stock in recorded', {
-        description: `${parsedQty} ${product.unit} of “${product.name}” received. New total: ${formatNumber(product.quantity + parsedQty)}.`,
-      })
     }
     onClose()
   }
@@ -84,7 +77,7 @@ export function StockDialog({ open, product, mode, onClose }: StockDialogProps) 
             ) : (
               <PackagePlus className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
             )}
-            {isOut ? 'Record Stock Out' : 'Record Stock In'}
+            {isOut ? 'Record stock out' : 'Record stock in'}
           </DialogTitle>
           <DialogDescription>
             {product.name} · SKU {product.sku}

@@ -14,9 +14,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  return withProblemHandling(async () => {
+  return withProblemHandling(async (user) => {
     await ensureSeeded()
     const input = productInputSchema.parse(await readJson(request))
-    return json({ data: mapProduct(await createProduct(input)) }, 201)
+    return json({ data: mapProduct(await createProduct(input, { email: user.email, name: user.fullName })) }, 201)
   }, request)
 }

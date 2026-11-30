@@ -143,9 +143,7 @@ export function ProductsView({ onQuickStock }: ProductsViewProps) {
   const confirmDelete = () => {
     if (!deleteTarget) return
     const result = deleteProduct(deleteTarget.id)
-    if (result.ok) {
-      toast.success('Product deleted', { description: result.message })
-    } else {
+    if (!result.ok) {
       toast.error('Could not delete product', { description: result.message })
     }
     setDeleteOpen(false)
@@ -166,7 +164,9 @@ export function ProductsView({ onQuickStock }: ProductsViewProps) {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, SKU or description…"
+            placeholder="Search by name, SKU or description  (press /)"
+            data-search-shortcut
+            aria-keyshortcuts="/"
             className="h-10 border-transparent bg-background/80 pl-9 shadow-none focus-visible:border-ring"
             aria-label="Search products"
           />
@@ -212,7 +212,7 @@ export function ProductsView({ onQuickStock }: ProductsViewProps) {
         </div>
         {canManage && <Button onClick={openCreate} className="shrink-0">
           <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Add Product
+          Add product
         </Button>}
       </div>
 
@@ -251,7 +251,7 @@ export function ProductsView({ onQuickStock }: ProductsViewProps) {
               ) : (
                 canManage && <Button size="sm" onClick={openCreate}>
                   <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  Add Product
+                  Add product
                 </Button>
               )}
             </div>

@@ -4,7 +4,6 @@ import * as React from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -125,6 +124,14 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
     }
   }, [open, product, form])
 
+  // Ask before throwing away typed changes (Esc, the X button, Cancel or a click outside).
+  // Read during render: react-hook-form only tracks isDirty once it is subscribed.
+  const { isDirty } = form.formState
+  const requestClose = () => {
+    if (isDirty && !window.confirm('Discard your unsaved changes?')) return
+    onClose()
+  }
+
   const onSubmit = (values: ProductFormValues) => {
     // Business rule: SKU must be unique
     const duplicate = products.find(
@@ -153,21 +160,17 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
 
     if (isEdit && product) {
       updateProduct(product.id, payload)
-      toast.success('Product updated', { description: `“${payload.name}” was saved successfully.` })
     } else {
       addProduct(payload)
-      toast.success('Product added', {
-        description: `“${payload.name}” is now part of your catalog.`,
-      })
     }
     onClose()
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && requestClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto custom-scrollbar sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Product' : 'Add New Product'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit product' : 'Add product'}</DialogTitle>
           <DialogDescription>
             {isEdit
               ? 'Update the product details below. Quantity changes are logged as stock adjustments.'
@@ -183,7 +186,7 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
               name="name"
               render={({ field }) => (
                 <FormItem className="sm:col-span-2">
-                  <FormLabel>Product name</FormLabel>
+                  <FormLabel>Product name *</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. House Blend Coffee Beans (1 kg)" {...field} />
                   </FormControl>
@@ -198,7 +201,7 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
               name="sku"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>SKU</FormLabel>
+                  <FormLabel>SKU *</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. COF-1020" {...field} />
                   </FormControl>
@@ -228,7 +231,7 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
               name="categoryId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Category</FormLabel>
+                  <FormLabel>Category *</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -260,7 +263,7 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
               name="supplierId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Supplier</FormLabel>
+                  <FormLabel>Supplier *</FormLabel>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -292,11 +295,11 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
               name="costPrice"
               render={({ field }) => (
                 <FormItem>
-                   <FormLabel>Cost price (PHP)</FormLabel>
+                   <FormLabel>Cost price (PHP) *</FormLabel>
                   <FormControl>
                     <div className="relative">
                       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
-                        $
+                        ₱
                       </span>
                       <Input type="number" min={0} step="0.01" className="pl-7" placeholder="0.00" {...field} />
                     </div>
@@ -312,11 +315,11 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
               name="sellingPrice"
               render={({ field }) => (
                 <FormItem>
-                   <FormLabel>Selling price (PHP)</FormLabel>
+                   <FormLabel>Selling price (PHP) *</FormLabel>
                   <FormControl>
                     <div className="relative">
                       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
-                        $
+                        ₱
                       </span>
                       <Input type="number" min={0} step="0.01" className="pl-7" placeholder="0.00" {...field} />
                     </div>
@@ -351,6 +354,7 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
                   <FormControl>
                     <Input type="number" min={0} step={1} placeholder="10" {...field} />
                   </FormControl>
+                  <p className="text-xs text-muted-foreground">This product will appear in Needs Attention when stock reaches this number.</p>
                   <FormMessage />
                 </FormItem>
               )}
@@ -391,7 +395,7 @@ export function ProductDialog({ open, product, onClose }: ProductDialogProps) {
             />
 
             <DialogFooter className="gap-2 sm:col-span-2 sm:gap-0">
-              <Button type="button" variant="outline" onClick={onClose}>
+              <Button type="button" variant="outline" onClick={requestClose}>
                 Cancel
               </Button>
               <Button type="submit">{isEdit ? 'Save changes' : 'Add product'}</Button>

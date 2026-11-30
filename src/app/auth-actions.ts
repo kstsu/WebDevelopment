@@ -9,8 +9,10 @@ function field(data: FormData, key: string) {
   return typeof value === 'string' ? value : ''
 }
 export async function loginAction(data: FormData) {
-  const ok = await login(field(data, 'email'), field(data, 'password'))
-  redirect(ok ? (await requiresPasswordChange() ? '/change-password' : '/inventory') : '/?error=credentials')
+  const email = field(data, 'email')
+  const ok = await login(email, field(data, 'password'))
+  if (ok) redirect(await requiresPasswordChange() ? '/change-password' : '/inventory')
+  redirect(`/?error=credentials&email=${encodeURIComponent(email.trim().toLowerCase())}`)
 }
 
 export async function resetAccountPasswordAction(email: string) {
